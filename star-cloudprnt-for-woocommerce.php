@@ -10,6 +10,7 @@
 	 * Tested up to: 6.4
 	 * WC requires at least: 4.0
 	 * WC tested up to: 8.4
+	 * Text Domain: star-cloudprnt-for-woocommerce
 	 */
 	 
 	// Block direct access to this script
