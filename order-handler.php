@@ -142,9 +142,16 @@ function star_cloudprnt_print_additional_order_info( &$printer, &$selectedPrinte
 	$print_hidden  = get_option( 'star-cloudprnt-print-order-meta-hidden' ) == 'on';
 	$excluded_keys = array_map( 'trim', explode( ',', esc_attr( get_option( 'star-cloudprnt-print-order-meta-exclusions' ) ) ) );
 
+	// Search indexes WooCommerce only exposes as order meta with HPOS: they hold the customer address
+	$internal_keys = array( '_billing_address_index', '_shipping_address_index' );
+
 	foreach ( $meta_data as $item_id => $meta_data_item ) {
 
 		$item_data = $meta_data_item->get_data();
+
+		if ( in_array( $item_data["key"], $internal_keys, true ) ) {
+			continue;
+		}
 
 		// Skip any keys in the exclusion list
 		if ( in_array( $item_data["key"], $excluded_keys ) ) {
@@ -281,8 +288,7 @@ function star_cloudprnt_print_receipt_header( &$printer, &$selectedPrinter, &$or
 	}
 
 	// Print sub-header
-	$post_id = get_post($order->get_ID())->ID;
-	$o_num      = __( "Order # ", "star-cloudprnt-for-woocommerce" ) . $post_id;            // Order number text to print
+	$o_num      = __( "Order # ", "star-cloudprnt-for-woocommerce" ) . $order->get_id();            // Order number text to print
 	$p_time     = date_i18n( "{$date_format} {$time_format}", current_time( 'timestamp' ) );            // TIme of printing text
 	$sub_header = star_cloudprnt_get_column_separated_data( array( $o_num, $p_time ), $selectedPrinter['columns'] );
 	if ( ! empty( $sub_header ) ) {
@@ -384,12 +390,16 @@ function star_cloudprnt_print_receipt_footer( &$printer, &$selectedPrinter, &$or
 
 function star_cloudprnt_print_order_summary( $selectedPrinter, $file, $order_id ) {
 
-	$order          = wc_get_order( $order_id );
+	$order = wc_get_order( $order_id );
+	if ( ! $order ) {
+		error_log( 'Star CloudPRNT: order ' . intval( $order_id ) . ' not found, nothing printed' );
+
+		return;
+	}
+
 	$order_number   = $order->get_order_number();            // Displayed order number may be different to order_id when using some plugins
 	$shipping_items = @array_shift( $order->get_items( 'shipping' ) );
-	$order_meta     = get_post_meta( $order_id );
-
-	$meta_data = $order->get_meta_data();
+	$order_meta     = star_cloudprnt_get_order_meta( $order_id );
 
 	// Get the correct object for building commands for the selected printer
 	$printer = star_cloudprnt_command_generator( $selectedPrinter, $file );

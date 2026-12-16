@@ -276,26 +276,31 @@
 	// Register a meta box on the edit order sidebar
 	function star_cloudprnt_order_meta_boxes()
 	{
+		// With HPOS the edit order page has its own screen id; without it this returns 'shop_order'
+		$screen = function_exists('wc_get_page_screen_id') ? wc_get_page_screen_id('shop-order') : 'shop_order';
+
     add_meta_box(
         'woocommerce-order-star-cloudprnt',
         __( 'Star CloudPRNT' ),
         'star_cloudprnt_order_meta_box_content',
-        'shop_order',
+        $screen,
         'side',
         'default'
     );
 	}
 
 	// Render the sidebar metabox on the Edit Order page
-	function star_cloudprnt_order_meta_box_content()
+	// $post_or_order is a WP_Post with legacy storage, a WC_Order with HPOS
+	function star_cloudprnt_order_meta_box_content($post_or_order)
 	{
+		$order_id = ($post_or_order instanceof WP_Post) ? $post_or_order->ID : $post_or_order->get_id();
 		?>
 			<script type="text/javascript" >
 				function star_cloudprnt_trigger($) {
 
 					var data = {
 						'action': 'star_cloudprnt_reprint_action',
-						'order_id': '<?= $_GET["post"] ?>'
+						'order_id': '<?= absint($order_id) ?>'
 					};
 
 					jQuery.post(ajaxurl, data, function(response) {
@@ -319,7 +324,7 @@
 	function star_cloudprnt_reprint_button_callback()
 	{
         error_log("Impression");
-		star_cloudprnt_trigger_print($_POST["order_id"]);
+		star_cloudprnt_trigger_print(absint($_POST["order_id"] ?? 0));
 		wp_die();
 	}
 
